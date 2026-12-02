@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+   
+    <title>Disky</title>
+    <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230dcaf0' stroke='%23ffffff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23101214' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E">
+    <link href="/static/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root, [data-bs-theme="dark"] {
+            --app-bg: #101214;
+            --card-bg: #1a1d21;
+            --card-border: #2c313a;
+            --input-bg: #101214;
+            --input-border: #3b424e;
+            --pinned-bg: #1e2228;
+            --cart-bg: rgba(24, 28, 34, 0.96);
+            --cart-item-bg: #121519;
+            --row-selected-bg: rgba(13, 202, 240, 0.13);
+            --row-fresh-border: #0dcaf0;
+        }
+        [data-bs-theme="light"] {
+            --app-bg: #f1f4f9;
+            --card-bg: #ffffff;
+            --card-border: #cfd7e3;
+            --input-bg: #f8fafc;
+            --input-border: #b8c4d4;
+            --pinned-bg: #ffffff;
+            --cart-bg: rgba(255, 255, 255, 0.97);
+            --cart-item-bg: #f1f5f9;
+            --row-selected-bg: rgba(13, 110, 253, 0.10);
+            --row-fresh-border: #0d6efd;
+        }
+        body { background-color: var(--app-bg); zoom: 88%; padding-bottom: 110px; transition: background-color 0.2s ease; }
+        .card { background-color: var(--card-bg); border-color: var(--card-border); }
+        .form-control, .form-select { background-color: var(--input-bg); border-color: var(--input-border); }
+        .progress { height: 20px; font-size: 0.9rem; font-weight: 700; }
+        .table > :not(caption) > * > * { padding: 0.4rem 0.55rem; }
+        .scanner-pill { font-size: 0.75rem; font-weight: 600; padding: 0.16rem 0.45rem; vertical-align: middle; }
+        
+        .col-patient { max-width: 36vw; word-break: break-word; overflow-wrap: anywhere; }
+        .col-desc { max-width: 18vw; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25; }
+        
+        .pat-name { line-height: 1.25; }
+        .pat-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+        .pat-badges:empty { display: none; }
+        .col-patient .scanner-pill { white-space: nowrap; margin-left: 0 !important; }
+        .col-patient .pwd-reveal-btn { margin-left: 0 !important; line-height: 1.1; }
+       
+        .btn-group-sm > .mod-compact-btn, .mod-compact-btn { font-weight: 700; }
+        .btn-zip-compact { font-size: 0.76rem; padding: 0.18rem 0.42rem; }
+        .pwd-reveal-btn { font-size: 0.72rem; padding: 0.1rem 0.38rem; font-family: monospace; vertical-align: middle; }
+        .study-row { cursor: pointer; }
+        .study-row.row-selected > td { background-color: var(--row-selected-bg) !important; }
+        .study-row.row-fresh > td:first-child { border-left: 3px solid var(--row-fresh-border); }
+        .status-pinned {
+            position: sticky; top: 6px; z-index: 1050;
+            background-color: var(--pinned-bg) !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            border-width: 2px !important;
+        }
+        .scanner-dropdown-menu {
+            background-color: var(--card-bg); border: 1.5px solid var(--input-border);
+            min-width: 220px; z-index: 1060;
+        }     
+        .fetch-bar-wrap { position: relative; width: 100%; height: 1px; background: transparent; overflow: hidden; margin-top: -7px; margin-bottom: 6px; pointer-events: none; }
+        .fetch-bar { height: 100%; width: 0%; background: rgba(13, 202, 240, 0.55); transition: opacity 0.25s ease; opacity: 0; }
+        #bulkBar {
+            position: fixed; left: 16px; right: 74px; bottom: 14px; z-index: 1065;
+            background-color: var(--cart-bg);
+            backdrop-filter: blur(6px);
+            border-width: 2px !important;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+        #cartItemsList { max-height: 145px; overflow-y: auto; }
+        .cart-list-item {
+            background-color: var(--cart-item-bg); border: 1px solid var(--card-border); border-radius: 4px;
+            padding: 2px 8px; font-size: 0.84rem;
+        }
+        #scrollTopBtn {
+            position: fixed; right: 20px; bottom: 20px; z-index: 1080;
+            width: 42px; height: 42px; border-radius: 50%;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+            display: none; align-items: center; justify-content: center;
+            font-size: 1.2rem; font-weight: 700;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .spinning { display: inline-block; animation: spin 0.8s linear infinite; }
+    </style>
+</head>
+<body>
+<div class="container-fluid px-3 py-2">
+    <div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom border-secondary">
+        <button type="button" class="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2 text-info fw-bold text-nowrap flex-shrink-0"
+                onclick="openAboutModal()" title="О программе / Инструкция / Настройки">
+            <span style="font-size: 1.45rem;">💿</span>
+            <span style="font-size: 1.35rem;" data-i18n="app_title">Disky</span>
+            <span class="badge bg-secondary text-white" style="font-size: 0.72rem;">?</span>
+        </button>
+        <div class="d-flex flex-nowrap align-items-center justify-content-end gap-1 flex-grow-1" style="min-width: 0;">
+            {% if pacs_servers|length > 1 and enable_multi_pacs %}
+            <div class="btn-group btn-group-sm flex-shrink-0" role="group" title="Выбор серверов PACS для одновременного поиска">
+                {% for p in pacs_servers %}
+                <input type="checkbox" class="btn-check pacs-multi-chk" id="pacs_chk_{{ p.id }}" value="{{ p.id }}"
+                       {% if p.id in active_pacs_ids %}checked{% endif %} onchange="onMultiPacsChanged()">
+                <label class="btn btn-outline-info fw-bold px-2" for="pacs_chk_{{ p.id }}">{{ p.label }}</label>
+                {% endfor %}
+            </div>
+            <input type="hidden" id="pacsSelect" value="{{ active_pacs_id }}">
+            {% elif pacs_servers|length > 1 %}
+            <div class="input-group input-group-sm" style="width: 165px; min-width: 115px;">
+                <span class="input-group-text bg-info text-dark border-0 fw-bold px-2">PACS</span>
+                <select id="pacsSelect" class="form-select px-2" onchange="switchPacsServer()">
+                    {% for p in pacs_servers %}
+                    <option value="{{ p.id }}" {% if p.id == active_pacs_id %}selected{% endif %}>{{ p.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% else %}
+            <input type="hidden" id="pacsSelect" value="{{ active_pacs_id }}">
+            {% endif %}
+
+            <div class="input-group input-group-sm" style="width: 225px; min-width: 140px;">
+                <span class="input-group-text bg-primary text-white border-0 fw-bold px-2">DVD</span>
+                <select id="dvdSelect" class="form-select px-2">
+                    {% for d in drives.dvd %}<option value="{{ d.letter }}" {% if d.ready %}selected{% endif %}>{{ d.label }}</option>
+                    {% else %}<option value="" data-i18n="no_dvd">Приводы не найдены</option>{% endfor %}
+                </select>
+            </div>
+            <div class="input-group input-group-sm" style="width: 305px; min-width: 185px;">
+                <span class="input-group-text bg-success text-white border-0 fw-bold px-2">USB</span>
+                <select id="usbSelect" class="form-select px-2" onchange="onUsbDriveChanged()">
+                    {% for u in drives.usb %}<option value="{{ u.letter }}" data-free-gb="{{ u.free_gb or 0 }}" {% if u.ready %}selected{% endif %}>{{ u.label }}</option>
+                    {% else %}<option value="" data-free-gb="0" data-i18n="no_usb">Флешка не подключена</option>{% endfor %}
+                </select>
+                <button type="button" class="btn btn-outline-warning px-2" onclick="cleanSelectedUsb()" data-i18n-title="clean_usb_tip" title="Быстро отформатировать флешку перед записью">🧹</button>
+            </div>
+            <div class="input-group input-group-sm" style="width: 185px; min-width: 130px;">
+                <span class="input-group-text bg-secondary text-white border-0 px-2" data-i18n="operator_lbl">Оператор</span>
+                <input type="text" id="operatorName" list="operatorsHistory" class="form-control px-2" data-i18n-ph="operator_ph" placeholder="ФИО регистратора">
+                <datalist id="operatorsHistory"></datalist>
+            </div>
+            <button type="button" id="themeToggleBtn" class="btn btn-outline-secondary btn-sm px-2 flex-shrink-0" onclick="toggleTheme()" title="Сменить тему (Тёмная / Светлая)">☀️</button>
+            <div class="btn-group btn-group-sm flex-shrink-0" role="group">
+                <button type="button" id="btnLangRu" class="btn btn-outline-info fw-bold px-2" onclick="setLang('ru')">RU</button>
+                <button type="button" id="btnLangEn" class="btn btn-outline-info fw-bold px-2" onclick="setLang('en')">EN</button>
+            </div>
+        </div>
+    </div>
+    <div class="fetch-bar-wrap"><div id="fetchBar" class="fetch-bar"></div></div>
+    <div id="statusCard" class="card mb-2 p-2 px-3 border-secondary">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+            <div>
+                <span id="stageBadge" class="badge bg-secondary me-2" data-i18n="status_idle">ОЖИДАНИЕ</span>
+                <strong id="statusPatient" class="text-warning fs-6"></strong>
+                <span id="statusText" class="fs-6" data-i18n="status_ready">Система готова к работе</span>
+                <span id="diskWarnBadge" class="badge bg-warning text-dark ms-2 d-none"></span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span id="queueBadge" class="badge bg-info text-dark d-none" style="cursor: pointer;" onclick="clearPendingQueue()" title="Нажмите, чтобы очистить очередь ожидания"></span>
+                <span id="pctText" class="fw-bold fs-6 text-info">0%</span>
+                <button id="cancelBtn" class="btn btn-danger btn-sm py-0 px-2 fw-bold d-none" onclick="cancelJob()" data-i18n="btn_cancel">Отмена</button>
+            </div>
+
+        </div>
+        <div class="progress">
+            <div id="progressBar" class="progress-bar progress-bar-striped bg-info" style="width: 0%;"></div>
+        </div>
+    </div>
+
+    <div id="pacsAlertBanner" class="alert alert-danger py-1 px-3 mb-2 small fw-bold {% if not pacs_error %}d-none{% endif %}">
+        ⚠️ <span id="pacsAlertText">{{ pacs_error }}</span>
+    </div>
+        
+    <form method="get" id="filterForm" class="card p-2 px-3 mb-2 border-secondary">
+        <input type="hidden" name="submitted" value="1">
+        <input type="hidden" name="pacs_id" id="formPacsId" value="{{ active_pacs_id }}">
+        <div id="formMultiPacsInputs">
+            {% if enable_multi_pacs %}
+                {% for pid in active_pacs_ids %}
+                <input type="hidden" name="pacs_ids" value="{{ pid }}">
+                {% endfor %}
+            {% endif %}
+        </div>
+        <div class="d-flex flex-wrap align-items-end gap-3">
+            <div class="flex-grow-1" style="min-width: 340px;">
+                <div class="d-flex">
+                    <label class="form-label text-secondary small mb-1 flex-grow-1" data-i18n="lbl_patient">ФИО пациента</label>
+                    <label class="form-label text-secondary small mb-1" style="width: 172px;" data-i18n="lbl_birth">Дата рождения</label>
+                </div>
+                <div class="input-group input-group-sm">
+                    <input type="text" id="queryInput" name="q" value="{{ query }}" class="form-control" style="min-width: 220px;" data-i18n-ph="ph_patient" placeholder="Иванов / Ivanov">
+                    <input type="date" id="birthDateInput" name="birth_date" value="{{ birth_date }}" class="form-control flex-grow-0" style="width: 138px;">
+                    <button type="button" class="btn btn-outline-secondary" onclick="clearFilterInputs()" data-i18n="btn_clear" title="Очистить ФИО и дату рождения">✕</button>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-end gap-2">
+                <div class="text-center">
+                    <label class="form-label text-secondary small mb-1 d-block text-center" data-i18n="lbl_mods">Модальности</label>
+                    <div class="btn-group btn-group-sm" role="group">
+                        {% for m in available_mods %}
+                            <input type="checkbox" class="btn-check" name="mods" id="mod_{{ m }}" value="{{ m }}"
+                                   {% if m in active_mods %}checked{% endif %}
+                                   onchange="submitWithProgress()">
+                            <label class="btn btn-outline-info fw-bold mod-compact-btn" for="mod_{{ m }}">{{ m }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div id="scannerFilterContainer" class="text-center {% if not (enable_scanner_filter and detected_scanners|length >= 2) %}d-none{% endif %}">
+                    <label class="form-label text-secondary small mb-1 d-block text-center" data-i18n="lbl_scanner">Аппарат (пусто = все)</label>
+                    <div id="scannerFilterControls"></div>
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label text-secondary small mb-1 d-block text-center" data-i18n="lbl_study_date">Дата исследования</label>
+                <div class="input-group input-group-sm">
+                    <button type="button" id="todayBtn"
+                            class="btn {% if scan_date == today_iso %}btn-info text-dark{% else %}btn-outline-info{% endif %} fw-bold px-3"
+                            onclick="setToday()" data-i18n="btn_today">Сегодня</button>
+                    <input type="date" id="scanDateInput" name="scan_date" value="{{ scan_date }}"
+                           class="form-control" style="width: 138px;" onchange="updateTodayBtn()">
+                    <button type="submit" id="findBtn" class="btn btn-primary fw-bold px-4">
+                        <span id="findSpin">↻</span> <span data-i18n="btn_find">Найти</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div class="card shadow"><div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr class="text-secondary border-bottom border-secondary small">
+                    <th style="width: 36px;"><span id="studiesCountBadge" class="badge bg-secondary" title="Найдено исследований">{{ studies|length }}</span></th>
+                    <th data-i18n="th_dt">Дата / Время</th>
+                    <th data-i18n="th_pat">ФИО пациента</th>
+                    <th data-i18n="th_birth">Дата рожд.</th>
+                    <th data-i18n="th_mod">Метод / Аппарат</th>
+                    <th data-i18n="th_desc">Область исследования</th>
+                    <th data-i18n="th_ser">Серий</th>
+                    <th data-i18n="th_inst">Срезов / ~МБ</th>
+                    <th class="text-end" data-i18n="th_act">Запись</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in studies %}
+                <tr class="study-row {% if (s.age_min or 9999) <= 10 %}row-fresh{% endif %}" data-scanner-id="{{ s.scanner_id or '' }}" onclick="onStudyRowClick(event, this)">
+                    <td>
+                        <input type="checkbox" class="form-check-input study-chk" style="width:18px;height:18px;cursor:pointer;"
+                               data-uid="{{ s.uid }}" data-pacs-id="{{ s.pacs_id }}" data-pacs-label="{{ s.pacs_label }}"
+                               data-name="{{ s.name }}" data-birth="{{ s.birth_date }}" data-date="{{ s.date }}" data-date-fmt="{{ s.date_formatted }}"
+                               data-modality="{{ s.modality }}" data-desc="{{ s.description }}" data-series="{{ s.series }}" data-instances="{{ s.instances }}"
+                               data-age="{{ s.age_min }}" onchange="onStudyCheckboxChange(this)">
+                    </td>
+                    <td class="text-nowrap">
+                        <span class="text-secondary small">{{ s.date_formatted }}</span>
+                        <span class="text-info fw-bold">{{ s.time }}</span>
+                        {% if (s.age_min or 9999) <= 10 %}<span class="badge bg-info text-dark scanner-pill ms-1" title="Новое исследование">NEW</span>{% endif %}
+                    </td>
+                    
+                    
+                    <td class="col-patient">
+                        <div class="fw-bold pat-name">{{ s.name }}</div>
+                        <div class="pat-badges">{% if enable_multi_pacs and pacs_servers|length > 1 and s.pacs_label %}<span class="badge bg-secondary-subtle border border-secondary text-secondary scanner-pill">{{ s.pacs_label }}</span>{% endif %}{% if s.burned_info %}<span class="badge bg-success-subtle border border-success text-success scanner-pill" title="Выдано: {{ s.burned_info.target }}">✓ {{ s.burned_info.media }}</span>{% if s.burned_info.zip_password %}<button type="button" class="btn btn-outline-warning pwd-reveal-btn" data-pwd="{{ s.burned_info.zip_password }}" data-shown="0" onclick="toggleZipPassword(event, this)" title="Показать и скопировать пароль от ZIP">🔑 ••••••</button>{% endif %}{% endif %}</div>
+                    </td>
+
+                    
+                    
+                    <td class="small text-nowrap">{{ s.birth_date }}</td>
+                    <td class="text-nowrap">
+                        <span class="badge bg-info text-dark">{{ s.modality }}</span>
+                        {% if s.scanner_label %}
+                        <span class="badge border border-{{ s.scanner_color }} text-{{ s.scanner_color }} scanner-pill ms-1" data-raw-scanner="{{ s.scanner_label }}">{{ s.scanner_label }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="small col-desc">{{ s.description }}</td>
+                    <td class="text-secondary small">{{ s.series }}</td>
+                    <td class="text-nowrap">
+                        <span class="text-secondary small">{{ s.instances }}</span>
+                        <span class="text-secondary small est-size-lbl" data-mod="{{ s.modality }}" data-inst="{{ s.instances }}"></span>
+                    </td>
+                    <td class="text-end text-nowrap"><div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-primary fw-bold px-2 row-dvd-btn" onclick="startSingleWrite('dvd', this)" data-i18n="btn_dvd">На DVD</button>
+                        <button type="button" class="btn btn-success fw-bold px-2 row-usb-btn" onclick="startSingleWrite('usb', this)" data-i18n="btn_usb">На USB</button>
+                        <button type="button" class="btn btn-outline-info btn-zip-compact" onclick="startSingleZip(this, false)" data-i18n="btn_zip" title="Скачать обычный ZIP">ZIP</button>
+                        {% if enable_zip_encryption %}
+                        <button type="button" class="btn btn-outline-warning btn-zip-compact" onclick="startSingleZip(this, true)" title="Скачать зашифрованный ZIP со случайным паролем">ZIP🔒</button>
+                        {% endif %}
+                        {% if enable_sleeve_print %}
+                        <button type="button" class="btn btn-outline-secondary btn-zip-compact" onclick="printSingleSleeve(this)" title="Печать вкладыша в DVD-конверт">🖨️</button>
+                        {% endif %}
+                    </div></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="text-center py-4 text-secondary" data-i18n="empty_studies">Исследований по заданным фильтрам не найдено</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+
+<div id="bulkBar" class="card border-info d-none p-2 px-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+        <div class="fw-bold text-info">
+            <span data-i18n="bulk_selected">В корзине выдачи (на один носитель):</span>
+            <span id="selCount" class="badge bg-info text-dark">0</span>
+            <span id="selSizeBadge" class="badge bg-secondary ms-1">~0 МБ</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="clearCart()" data-i18n="btn_clear_cart">Очистить список</button>
+            <div class="btn-group btn-group-sm">
+                <button type="button" id="bulkDvdBtn" class="btn btn-primary fw-bold px-3" onclick="startBulkWrite('dvd')" data-i18n="bulk_dvd">Записать на DVD</button>
+                <button type="button" id="bulkUsbBtn" class="btn btn-success fw-bold px-3" onclick="startBulkWrite('usb')" data-i18n="bulk_usb">Записать на USB</button>
+                <button type="button" class="btn btn-outline-info btn-zip-compact" onclick="startBulkZip(false)" data-i18n="bulk_zip" title="Скачать обычный ZIP">ZIP</button>
+                {% if enable_zip_encryption %}
+                <button type="button" class="btn btn-outline-warning btn-zip-compact" onclick="startBulkZip(true)" title="Скачать зашифрованный ZIP со случайным паролем">ZIP🔒</button>
+                {% endif %}
+                {% if enable_sleeve_print %}
+                <button type="button" class="btn btn-outline-secondary btn-zip-compact" onclick="printBulkSleeve()" title="Печать вкладыша для выбранных">🖨️</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div id="cartItemsList" class="d-flex flex-column gap-1"></div>
+</div>
+
+<button type="button" id="scrollTopBtn" class="btn btn-info text-dark" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Наверх">↑</button>
+
+<div class="modal fade" id="aboutModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-info">
+            <div class="modal-header border-secondary py-2">
+                <h6 class="modal-title fw-bold text-info d-flex align-items-center gap-2">
+                    <span>💿</span>
+                    <span data-i18n="about_title">О программе — Disky</span>
+                    <span class="badge bg-info text-dark">v1.1</span>
+                </h6>
+                <button type="button" class="btn-close" onclick="closeAboutModal()"></button>
+            </div>
+            <div class="modal-body small">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <div class="card p-2 border-secondary h-100">
+                            <div class="text-info fw-bold mb-1" data-i18n="about_sys_hdr">Состояние системы и диска</div>
+                            <div id="aboutDiskInfo" class="mb-1 text-secondary">Загрузка...</div>
+                            <div id="aboutToolsInfo" class="text-secondary"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card p-2 border-secondary h-100">
+                            <div class="text-info fw-bold mb-1" data-i18n="about_cfg_hdr">Активные параметры config.json</div>
+                            <div id="aboutCfgInfo" class="text-secondary">Загрузка...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card p-2 border-warning mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div class="text-warning fw-bold" data-i18n="about_viewer_hdr">Профиль встроенного просмотрщика (инженерная настройка)</div>
+                        <button type="button" id="unlockViewerBtn" class="btn btn-outline-warning btn-sm py-0 px-2" onclick="unlockViewerSelect()">🔒 Изменить</button>
+                    </div>
+                    <div class="input-group input-group-sm">
+                        <select id="viewerProfileSelect" class="form-select" disabled onchange="saveViewerProfile()">
+                            {% for vp in viewer_profiles %}
+                            <option value="{{ vp.id }}" {% if vp.id == active_viewer.id %}selected{% endif %}>{{ vp.label }}{% if vp.path %} ({{ vp.path }}){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                        <span id="viewerWeightBadge" class="input-group-text">~{{ viewer_size_mb }} МБ</span>
+                    </div>
+                    <div class="text-secondary mt-1" style="font-size: 0.78rem;">
+                        Для Inobitec формируются <code>dicom.xml</code> и <code>DICOMDIR</code>; для Weasis или режима без просмотрщика — стандартный <code>DICOMDIR</code>.
+                    </div>
+                </div>
+
+                <div class="card p-2 border-secondary mb-3">
+                    <div class="text-info fw-bold mb-1" data-i18n="about_guide_hdr">Краткая памятка регистратора</div>
+                    <ul class="mb-0 ps-3">
+                        <li><b>Плавающая корзина выдачи:</b> кликните по строке пациента или галочке слева (можно выбирать за разные даты и с разных PACS) — исследования соберутся внизу экрана для записи на один носитель.</li>
+                        <li><b>Индикатор <span class="text-success">✓ DVD/USB/ZIP</span> и пароль <span class="text-warning">🔑 ••••••</span>:</b> показывает выданные носители; нажатие на <code>🔑 ••••••</code> открывает и копирует пароль от зашифрованного <code>ZIP🔒</code>.</li>
+                        <li><b>Оценка объёма (~МБ) и пустая USB (⭐):</b> учитывает вес выбранного просмотрщика; звёздочка ⭐ рядом с флешкой означает, что она пустая и готова к записи в корень.</li>
+                        <li><b>Очистка флешки (🧹):</b> быстро форматирует USB в родную файловую систему перед записью.</li>
+                    </ul>
+                </div>
+
+                <div class="card p-2 border-secondary mb-3">
+                    <div class="text-info fw-bold mb-1" data-i18n="about_vars_hdr">Переменные и ключи config.json</div>
+                    <div class="text-secondary">
+                        <code>{date}</code> — дата &nbsp;|&nbsp;
+                        <code>{patient}</code> — фамилия &nbsp;|&nbsp;
+                        <code>{mod}</code> — метод &nbsp;|&nbsp;
+                        <code>{desc}</code> — область &nbsp;|&nbsp;
+                        <code>{count}</code> — число сканов в массовом ZIP<br>
+                        <code>ENABLE_ZIP_ENCRYPTION</code> — кнопка <code>ZIP🔒</code> с паролем &nbsp;|&nbsp;
+                        <code>ENABLE_MULTI_PACS</code> — выбор нескольких PACS галочками &nbsp;|&nbsp;
+                        <code>DEFAULT_THEME</code> — тема (<code>dark</code>/<code>light</code>/<code>auto</code>).
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center text-secondary border-top border-secondary pt-2">
+                    <div>
+                        <strong data-i18n="about_authors_lbl">Авторы и разработка:</strong>
+                        <span id="aboutAuthorsText">Версия 1.1 — разработка: <b>Google AI Assistant</b>; идея, тестирование и внедрение: <b>GVolkov</b> (FastAPI, DCMTK, Windows IMAPI2).</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary py-1">
+                <button type="button" class="btn btn-sm btn-outline-info px-3" onclick="closeAboutModal()" data-i18n="btn_close">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script id="boot-json" type="application/json">
+{{ {
+    "today_iso": today_iso,
+    "refresh_sec": refresh_sec,
+    "enable_scanner_filter": enable_scanner_filter,
+    "enable_multi_pacs": enable_multi_pacs,
+    "enable_zip_encryption": enable_zip_encryption,
+    "detected_scanners": detected_scanners,
+    "default_language": default_language,
+    "default_theme": default_theme,
+    "viewer_size_mb": viewer_size_mb,
+    "enable_sleeve_print": enable_sleeve_print,
+    "sleeve_size_mm": sleeve_size_mm,
+    "sleeve_title": sleeve_title,
+    "sleeve_instruction": sleeve_instruction
+} | tojson }}
+</script>
+
+<script>
+    const BOOT = JSON.parse(document.getElementById("boot-json").textContent || "{}");
+    const TODAY_ISO = BOOT.today_iso || "";
+    const ENABLE_SCANNER_FILTER = Boolean(BOOT.enable_scanner_filter);
+    let VIEWER_SIZE_MB = Number(BOOT.viewer_size_mb || 0);
+    let currentScanners = BOOT.detected_scanners || [];
+    let lastRawStatusMessage = "";
+
+    function resolveInitialTheme() {
+        const saved = localStorage.getItem("dicom_theme");
+        if (saved === "light" || saved === "dark") return saved;
+        const cfgTheme = BOOT.default_theme || "auto";
+        if (cfgTheme === "light" || cfgTheme === "dark") return cfgTheme;
+        return (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+    }
+
+    let currentTheme = resolveInitialTheme();
+
+    function applyTheme(theme) {
+        currentTheme = (theme === "light") ? "light" : "dark";
+        document.documentElement.setAttribute("data-bs-theme", currentTheme);
+        const btn = document.getElementById("themeToggleBtn");
+        if (btn) {
+            btn.textContent = currentTheme === "dark" ? "☀️" : "🌙";
+            btn.title = currentTheme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
+        }
+    }
+
+    function toggleTheme() {
+        const next = currentTheme === "dark" ? "light" : "dark";
+        localStorage.setItem("dicom_theme", next);
+        applyTheme(next);
+    }
+
+    applyTheme(currentTheme);
+
+    const I18N = {
+        ru: {
+            app_title: "Disky", no_dvd: "Приводы не найдены",
+            no_usb: "Флешка не подключена", operator_lbl: "Оператор", operator_ph: "ФИО регистратора",
+            clean_usb_tip: "Быстро отформатировать флешку перед записью",
+            status_idle: "ОЖИДАНИЕ", status_ready: "Система готова к работе", btn_cancel: "Отмена",
+            bulk_selected: "В корзине выдачи (на один носитель):", btn_clear_cart: "Очистить список",
+            bulk_dvd: "Записать на DVD", bulk_usb: "Записать на USB", bulk_zip: "ZIP",
+            lbl_patient: "ФИО пациента", ph_patient: "Иванов / Ivanov",
+            lbl_study_date: "Дата исследования", btn_today: "Сегодня", btn_find: "Найти",
+            lbl_birth: "Дата рождения", btn_clear: "✕",
+            lbl_scanner: "Аппарат (пусто=все)", all_scanners: "Все аппараты ▾",
+            scanners_cnt: "Аппараты: {n} ▾", lbl_mods: "Модальности",
+            th_dt: "Дата / Время", th_pat: "ФИО пациента", th_birth: "Дата рожд.",
+            th_mod: "Метод / Аппарат", th_desc: "Область исследования",
+            th_ser: "Серий", th_inst: "Срезов / ~МБ", th_act: "Запись",
+            btn_dvd: "На DVD", btn_usb: "На USB", btn_zip: "ZIP",
+            empty_studies: "Исследований по заданным фильтрам не найдено",
+            receiving: "Идёт передача", confirm_cancel: "Прервать текущую операцию?",
+            confirm_clean_usb: "Быстро отформатировать флешку {drv} (все файлы будут удалены)?",
+            dvd_over_warn: "Объём с просмотрщиком (~{sz}) превышает DVD (4.3 ГБ) — используйте USB!",
+            usb_over_warn: "Объём с просмотрщиком (~{sz}) превышает свободное место на USB ({free} ГБ)!",
+            issued_tip: "Выдано: {target} ({time}, {op})",
+            badge_check: "ПРОВЕРЬТЕ СРЕЗЫ", badge_done: "ГОТОВО", badge_err: "ОШИБКА",
+            about_title: "О программе — Disky",
+            about_sys_hdr: "Состояние системы и диска",
+            about_cfg_hdr: "Активные параметры config.json",
+            about_viewer_hdr: "Профиль встроенного просмотрщика (инженерная настройка)",
+            about_guide_hdr: "Краткая памятка регистратора",
+            about_vars_hdr: "Переменные и ключи config.json",
+            about_authors_lbl: "Авторы и разработка:",
+            btn_close: "Закрыть"
+        },
+        en: {
+            app_title: "Disky", no_dvd: "No optical drives",
+            no_usb: "No USB drive", operator_lbl: "Operator", operator_ph: "Staff name",
+            clean_usb_tip: "Quick format USB drive before writing",
+            status_idle: "IDLE", status_ready: "System ready", btn_cancel: "Cancel",
+            bulk_selected: "Burn queue (single disc/USB):", btn_clear_cart: "Clear list",
+            bulk_dvd: "Burn to DVD", bulk_usb: "Copy to USB", bulk_zip: "ZIP",
+            lbl_patient: "Patient Name", ph_patient: "Ivanov",
+            lbl_study_date: "Study Date", btn_today: "Today", btn_find: "Search",
+            lbl_birth: "Birth Date", btn_clear: "✕",
+            lbl_scanner: "Scanner (empty = all)", all_scanners: "All scanners ▾",
+            scanners_cnt: "Scanners: {n} ▾", lbl_mods: "Modalities",
+            th_dt: "Date / Time", th_pat: "Patient Name", th_birth: "Birth Date",
+            th_mod: "Modality / Scanner", th_desc: "Study Description",
+            th_ser: "Series", th_inst: "Slices / ~MB", th_act: "Write",
+            btn_dvd: "To DVD", btn_usb: "To USB", btn_zip: "ZIP",
+            empty_studies: "No studies found for selected filters",
+            receiving: "Transferring", confirm_cancel: "Abort current operation?",
+            confirm_clean_usb: "Quick format USB {drv} (all files will be erased)?",
+            dvd_over_warn: "Size with viewer (~{sz}) exceeds DVD (4.3 GB) — use USB!",
+            usb_over_warn: "Size with viewer (~{sz}) exceeds free USB space ({free} GB)!",
+            issued_tip: "Issued: {target} ({time}, {op})",
+            badge_check: "CHECK SLICES", badge_done: "DONE", badge_err: "ERROR",
+            about_title: "About — Disky",
+            about_sys_hdr: "System & Disk Status",
+            about_cfg_hdr: "Active config.json Settings",
+            about_viewer_hdr: "Embedded Viewer Profile (Engineer Setting)",
+            about_guide_hdr: "Quick Staff Guide",
+            about_vars_hdr: "Variables & config.json Keys",
+            about_authors_lbl: "Authors & Development:",
+            btn_close: "Close"
+        }
+    };
+
+    let currentLang = localStorage.getItem("dicom_lang") ||
+        (BOOT.default_language === "auto"
+            ? ((navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en")
+            : (BOOT.default_language || "ru"));
+    if (!I18N[currentLang]) currentLang = "ru";
+
+    function t(key, vars = {}) {
+        let s = (I18N[currentLang] && I18N[currentLang][key]) || I18N.ru[key] || key;
+        for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+        return s;
+    }
+
+    function estimateStudyMb(modality, instances) {
+        const inst = Math.max(0, parseInt(instances || "0", 10));
+        const m = (modality || "").toUpperCase();
+        let perSlice = 0.35;
+        if (m.includes("CT")) perSlice = 0.52;
+        else if (m.includes("MR")) perSlice = 0.22;
+        else if (m.includes("CR") || m.includes("DX")) perSlice = 8.0;
+        else if (m.includes("US")) perSlice = 1.5;
+        return Math.round(inst * perSlice);
+    }
+
+    function formatEstSize(mb) {
+        if (mb >= 1024) return (mb / 1024).toFixed(1) + (currentLang === "en" ? " GB" : " ГБ");
+        return mb + (currentLang === "en" ? " MB" : " МБ");
+    }
+
+    function getSelectedUsbFreeGb() {
+        const sel = document.getElementById("usbSelect");
+        if (!sel || !sel.value) return null;
+        const opt = sel.options[sel.selectedIndex];
+        return opt ? parseFloat(opt.dataset.freeGb || "0") : null;
+    }
+
+    function refreshRowSizeEstimates() {
+        const usbFreeGb = getSelectedUsbFreeGb();
+        document.querySelectorAll("table tbody tr").forEach(row => {
+            const lbl = row.querySelector(".est-size-lbl");
+            if (!lbl) return;
+            const mb = estimateStudyMb(lbl.dataset.mod, lbl.dataset.inst);
+            const totalWithViewer = mb + VIEWER_SIZE_MB;
+            lbl.textContent = mb > 0 ? ` (~${formatEstSize(mb)})` : "";
+
+            const dvdBtn = row.querySelector(".row-dvd-btn");
+            if (dvdBtn) {
+                const overDvd = totalWithViewer > 4300;
+                dvdBtn.classList.toggle("btn-warning", overDvd);
+                dvdBtn.classList.toggle("text-dark", overDvd);
+                dvdBtn.classList.toggle("btn-primary", !overDvd);
+                dvdBtn.title = overDvd ? t("dvd_over_warn", { sz: formatEstSize(totalWithViewer) }) : `~${formatEstSize(totalWithViewer)}`;
+            }
+
+            const usbBtn = row.querySelector(".row-usb-btn");
+            if (usbBtn) {
+                const overUsb = (usbFreeGb !== null && usbFreeGb > 0 && (totalWithViewer / 1024) > usbFreeGb);
+                usbBtn.classList.toggle("btn-warning", overUsb);
+                usbBtn.classList.toggle("text-dark", overUsb);
+                usbBtn.classList.toggle("btn-success", !overUsb);
+                usbBtn.title = overUsb ? t("usb_over_warn", { sz: formatEstSize(totalWithViewer), free: usbFreeGb }) : `~${formatEstSize(totalWithViewer)}`;
+            }
+        });
+    }
+    function localizeBackendMessage(msg) {
+        if (!msg || currentLang !== "en") return msg || "";
+        return msg
+            .replace("Система готова к работе", "System ready")
+            .replace("Операция отменена пользователем.", "Operation cancelled by user.")
+            .replace("Запись на флешку отменена пользователем.", "USB copy cancelled by user.")
+            .replace("Прожиг прерван пользователем!", "Disc burn aborted by user!")
+            .replace("Сервер не передал снимки.", "Server returned no images.")
+            .replace(/^Подготовка очистки флешки ([A-Z]:)\.\.\.$/, "Preparing USB $1 format...")
+            .replace(/^Быстрое форматирование ([A-Z]:) \((.+)\)\.\.\.$/, "Quick formatting $1 ($2)...")
+            .replace(/^Форматирование ([A-Z]:) в (.+)\.\.\.$/, "Formatting $1 as $2...")
+            .replace(/^Флешка ([A-Z]:) быстро отформатирована \((.+)\)\.$/, "USB $1 quick formatted ($2).")
+            .replace(/^Флешка ([A-Z]:) очищена \(удалено объектов: (\d+)\)\.$/, "USB $1 cleaned (removed items: $2).")
+            .replace(/^Исследование (\d+) из (\d+)\.\.\.$/, "Fetching study $1 of $2...")
+            .replace(/^Загружено срезов: (\d+) \(иссл\. (\d+)\/(\d+)\)/, "Downloaded slices: $1 (study $2/$3)")
+            .replace(/^Формирование структуры и DICOMDIR \((\d+) файлов\)\.\.\.$/, "Building DICOMDIR structure ($1 files)...")
+            .replace(/^Подготовка образа и запись на ([A-Z]:)\.\.\.$/, "Preparing image & burning to $1...")
+            .replace(/^Запись данных \((\d+) \/ (\d+) сек\)\.\.\.$/, "Writing data ($1 / $2 sec)...")
+            .replace(/^Закрытие сессии диска \((\d+) сек\)\.\.\.$/, "Finalizing disc ($1 sec)...")
+            .replace(/^Открытие лотка привода ([A-Z]:)\.\.\.$/, "Ejecting tray $1...")
+            .replace(/^Проверка целостности серий и срезов на сервере\.\.\.$/, "Verifying series & slices on PACS...")
+            .replace(/^Записано (\d+) \/ (\d+) МБ \(([\d.]+) МБ\/с\)$/, "Copied $1 / $2 MB ($3 MB/s)")
+            .replace(/^Упаковка (.+?)\.\.\.$/, "Archiving $1...")
+            .replace(/^Архив (.+?) готов — скачивание\.\.\.$/, "Archive $1 ready — downloading...")
+            .replace(/^Архив (.+?) передан в браузер\.$/, "Archive $1 sent to browser.")
+            .replace(/^DVD успешно записан \(([A-Z]:), метка (.+?)\)! Лоток открыт\.$/, "DVD burned successfully ($1, label $2)! Tray ejected.")
+            .replace(/^Записано в корень флешки ([A-Z]:) \((\d+) иссл\., готов автозапуск\)/, "Copied to USB $1 root ($2 studies, autorun ready)")
+            .replace(/^Записано на ([A-Z]:) в папку (.+)/, "Copied to $1 folder $2")
+            .replace(/^Архив (.+?) готов! Пароль: (\d+)$/, "Archive $1 ready! Password: $2");
+    }
+
+    function localizeStageBadge(stage) {
+        if (!stage || currentLang !== "en") return (stage || "").toUpperCase();
+        const map = {
+            "ПРОВЕРКА USB": "TESTING USB",
+            "ОЧИСТКА USB": "FORMATTING USB",
+            "ЗАГРУЗКА PACS": "FETCHING PACS",
+            "ПОДГОТОВКА": "PREPARING",
+            "ПРОЖИГ DVD": "BURNING DVD",
+            "ФИНАЛИЗАЦИЯ DVD": "FINALIZING DVD",
+            "ИЗВЛЕЧЕНИЕ ДИСКА": "EJECTING DISC",
+            "ЗАПИСЬ USB": "WRITING USB",
+            "СВЕРКА PACS": "VERIFYING PACS",
+            "АРХИВАЦИЯ": "ARCHIVING",
+            "ГОТОВО": "DONE",
+            "ВНИМАНИЕ": "WARNING",
+            "ОШИБКА": "ERROR",
+            "ОШИБКА / ОТМЕНА": "ERROR / CANCELLED"
+        };
+        const up = stage.toUpperCase();
+        return map[up] || up;
+    }
+
+    function formatDriveLabel(d) {
+        if (currentLang === "en") {
+            if (d.free_gb !== undefined) {
+                const star = d.is_empty ? " ⭐" : "";
+                return `${d.letter} [${d.vol || "USB"}]${star} — ${d.free_gb} GB free`;
+            }
+            return (d.label || "")
+                .replace("(Нет диска / лоток открыт)", "(No disc / tray open)")
+                .replace("(Диск уже записан)", "(Disc already written)")
+                .replace("(Чистый диск готов)", "(Blank disc ready)")
+                .replace("[НЕ ЧИТАЕТСЯ]", "[UNREADABLE]");
+        }
+        return d.label || "";
+    }
+
+    function formatScannerLabel(rawLabel) {
+        if (!rawLabel || currentLang !== "ru") return rawLabel || "";
+        return rawLabel
+            .replace(/^CT(\s+\d+)?$/i, (_, n) => "КТ" + (n || ""))
+            .replace(/^MR(\s+\d+)?$/i, (_, n) => "МРТ" + (n || ""))
+            .replace(/^CR(\s+\d+)?$/i, (_, n) => "РГ" + (n || ""))
+            .replace(/^DX(\s+\d+)?$/i, (_, n) => "РГ" + (n || ""))
+            .replace(/^US(\s+\d+)?$/i, (_, n) => "УЗИ" + (n || ""));
+    }
+    function applyLanguage() {
+        document.getElementById("btnLangRu").classList.toggle("active", currentLang === "ru");
+        document.getElementById("btnLangEn").classList.toggle("active", currentLang === "en");
+        document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.getAttribute("data-i18n")); });
+        document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.getAttribute("data-i18n-ph")); });
+        document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = t(el.getAttribute("data-i18n-title")); });
+        document.querySelectorAll("[data-raw-scanner]").forEach(el => {
+            el.textContent = formatScannerLabel(el.getAttribute("data-raw-scanner"));
+        });
+        if (lastRawStatusMessage) {
+            document.getElementById("statusText").innerText = localizeBackendMessage(lastRawStatusMessage);
+        }
+        refreshRowSizeEstimates();
+        renderCart();
+        renderScannerControls(currentScanners);
+        applyScannerFilter();
+    }
+
+    function setLang(lang) {
+        currentLang = lang;
+        localStorage.setItem("dicom_lang", lang);
+        applyLanguage();
+    }
+
+    let fetchRaf = null;
+    let fetchStartTs = 0;
+
+    function startFetchBar(manual) {
+        const bar = document.getElementById("fetchBar");
+        const spin = document.getElementById("findSpin");
+        if (manual && spin) spin.classList.add("spinning");
+        if (fetchRaf) cancelAnimationFrame(fetchRaf);
+        fetchStartTs = performance.now();
+        const estMs = Math.max(350, Number(localStorage.getItem("dicom_fetch_ms") || 1100));
+        bar.style.opacity = "1";
+        bar.style.width = "5%";
+        function step(now) {
+            const elapsed = now - fetchStartTs;
+            const pct = Math.min(91, 92 * (1 - Math.exp(-elapsed / (estMs * 0.65))));
+            bar.style.width = pct.toFixed(1) + "%";
+            fetchRaf = requestAnimationFrame(step);
+        }
+        fetchRaf = requestAnimationFrame(step);
+    }
+
+    function finishFetchBar() {
+        const bar = document.getElementById("fetchBar");
+        const spin = document.getElementById("findSpin");
+        if (spin) spin.classList.remove("spinning");
+        if (fetchRaf) cancelAnimationFrame(fetchRaf);
+        const dur = Math.round(performance.now() - fetchStartTs);
+        if (dur > 80 && dur < 30000) localStorage.setItem("dicom_fetch_ms", String(dur));
+        bar.style.width = "100%";
+        setTimeout(() => { bar.style.opacity = "0"; }, 180);
+        setTimeout(() => { bar.style.width = "0%"; }, 450);
+    }
+
+    function submitWithProgress() {
+        startFetchBar(true);
+        document.getElementById("filterForm").submit();
+    }
+
+    function getSavedScanners() {
+        try {
+            const pacsId = document.getElementById("pacsSelect").value || "default";
+            return JSON.parse(localStorage.getItem("dicom_scanners_" + pacsId) || "[]");
+        } catch (e) { return []; }
+    }
+
+    function saveSelectedScanners(arr) {
+        const pacsId = document.getElementById("pacsSelect").value || "default";
+        localStorage.setItem("dicom_scanners_" + pacsId, JSON.stringify(arr));
+    }
+
+    function renderScannerControls(scanners) {
+        currentScanners = scanners || [];
+        const wrap = document.getElementById("scannerFilterContainer");
+        const box = document.getElementById("scannerFilterControls");
+        if (!ENABLE_SCANNER_FILTER || currentScanners.length < 2) {
+            wrap.classList.add("d-none");
+            box.innerHTML = "";
+            return;
+        }
+        wrap.classList.remove("d-none");
+        const validIds = new Set(currentScanners.map(s => s.id));
+        const saved = getSavedScanners().filter(id => validIds.has(id));
+        saveSelectedScanners(saved);
+
+        if (currentScanners.length <= 3) {
+            box.innerHTML = `<div class="btn-group btn-group-sm" role="group">` +
+                currentScanners.map((sc, i) => {
+                    const chk = saved.includes(sc.id) ? "checked" : "";
+                    const lbl = formatScannerLabel(sc.label);
+                    return `<input type="checkbox" class="btn-check scanner-filter-chk" id="sc_${i}" value="${sc.id}" ${chk} onchange="applyScannerFilter()">
+                        <label class="btn btn-outline-${sc.color || 'info'} fw-bold mod-compact-btn" for="sc_${i}">${lbl}</label>`;
+                }).join("") + `</div>`;
+        } else {
+            box.innerHTML = `<div class="position-relative" id="scannerDropdownWrap">
+                <button type="button" id="scannerDropdownBtn" class="btn btn-outline-info btn-sm fw-bold mod-compact-btn" onclick="toggleScannerMenu(event)">${t("all_scanners")}</button>
+                <div id="scannerDropdownMenu" class="scanner-dropdown-menu rounded shadow p-2 position-absolute d-none mt-1">` +
+                currentScanners.map((sc, i) => {
+                    const chk = saved.includes(sc.id) ? "checked" : "";
+                    const lbl = formatScannerLabel(sc.label);
+                    return `<div class="form-check mb-1">
+                        <input class="form-check-input scanner-filter-chk" type="checkbox" id="sc_${i}" value="${sc.id}" ${chk} onchange="applyScannerFilter()">
+                        <label class="form-check-label small fw-bold text-${sc.color || 'info'}" for="sc_${i}" style="cursor:pointer;">${lbl}</label>
+                    </div>`;
+                }).join("") + `</div></div>`;
+        }
+    }
+
+    function applyScannerFilter() {
+        const activeIds = Array.from(document.querySelectorAll(".scanner-filter-chk:checked")).map(el => el.value);
+        saveSelectedScanners(activeIds);
+        const ddBtn = document.getElementById("scannerDropdownBtn");
+        if (ddBtn) {
+            ddBtn.innerText = activeIds.length ? t("scanners_cnt", { n: activeIds.length }) : t("all_scanners");
+            ddBtn.classList.toggle("btn-info", activeIds.length > 0);
+            ddBtn.classList.toggle("text-dark", activeIds.length > 0);
+            ddBtn.classList.toggle("btn-outline-info", activeIds.length === 0);
+        }
+        let visibleCount = 0;
+        document.querySelectorAll("table tbody tr[data-scanner-id]").forEach(row => {
+            const hide = activeIds.length > 0 && !activeIds.includes(row.dataset.scannerId || "");
+            row.classList.toggle("d-none", hide);
+            if (!hide) visibleCount++;
+        });
+        const cntBadge = document.getElementById("studiesCountBadge");
+        if (cntBadge) cntBadge.innerText = visibleCount;
+    }
+    const ICON_NORMAL = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230dcaf0' stroke='%23ffffff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23101214' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E";
+    const ICON_NEW_PAC = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230dcaf0' stroke='%23ffffff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23101214' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='49' cy='15' r='14' fill='%23ff2a4b' stroke='%23ffffff' stroke-width='3'/%3E%3C/svg%3E";
+    const ICON_DONE = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23198754' stroke='%23ffffff' stroke-width='4'/%3E%3Cpath d='M18 33l9 9 19-19' fill='none' stroke='%23ffffff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
+    const ICON_ERROR = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23dc3545' stroke='%23ffffff' stroke-width='4'/%3E%3Cpath d='M21 21l22 22M43 21L21 43' fill='none' stroke='%23ffffff' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E";
+    const ICON_WARN = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23ffc107' stroke='%23ffffff' stroke-width='4'/%3E%3Ctext x='32' y='45' font-size='38' font-weight='bold' text-anchor='middle' fill='%23101214'%3E!%3C/text%3E%3C/svg%3E";
+    let newStudiesBadgeCount = 0, blinkTimer = null, blinkState = false, lastJobStatus = "idle";
+    let clearCartAfterSuccess = false;
+    const knownStudyUids = new Set();
+    document.querySelectorAll(".study-chk").forEach(chk => knownStudyUids.add(chk.dataset.uid));
+
+    function setFaviconHref(href) { const l = document.getElementById("dynamicFavicon"); if (l) l.href = href; }
+    function stopFaviconBlink() {
+        if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; }
+        blinkState = false;
+        setFaviconHref(newStudiesBadgeCount > 0 ? ICON_NEW_PAC : ICON_NORMAL);
+    }
+    function startFaviconBlink(altIcon) {
+        stopFaviconBlink(); setFaviconHref(altIcon);
+        blinkTimer = setInterval(() => { blinkState = !blinkState; setFaviconHref(blinkState ? ICON_NORMAL : altIcon); }, 650);
+    }
+    function clearAlertsOnActivity() {
+        if (newStudiesBadgeCount > 0) newStudiesBadgeCount = 0;
+        if (blinkTimer) stopFaviconBlink(); else setFaviconHref(ICON_NORMAL);
+    }
+
+    window.addEventListener("scroll", () => {
+        const btn = document.getElementById("scrollTopBtn");
+        if (btn) btn.style.display = (window.scrollY > 240) ? "flex" : "none";
+    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) clearAlertsOnActivity(); });
+    window.addEventListener("focus", clearAlertsOnActivity);
+    document.addEventListener("click", (e) => {
+        clearAlertsOnActivity();
+        const wrap = document.getElementById("scannerDropdownWrap"), menu = document.getElementById("scannerDropdownMenu");
+        if (wrap && menu && !wrap.contains(e.target)) menu.classList.add("d-none");
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeAboutModal();
+    });
+
+    function switchPacsServer() {
+        document.getElementById("formPacsId").value = document.getElementById("pacsSelect").value;
+        submitWithProgress();
+    }
+    
+    function syncMultiPacsHiddenInputs() {
+        const box = document.getElementById("formMultiPacsInputs");
+        if (!box) return;
+        const chks = Array.from(document.querySelectorAll(".pacs-multi-chk:checked"));
+        box.innerHTML = chks.map(c => `<input type="hidden" name="pacs_ids" value="${c.value}">`).join("");
+        const firstChecked = chks.find(() => true);
+        if (firstChecked) {
+            document.getElementById("pacsSelect").value = firstChecked.value;
+            document.getElementById("formPacsId").value = firstChecked.value;
+        }
+    }
+
+    function onMultiPacsChanged() {
+        const chks = Array.from(document.querySelectorAll(".pacs-multi-chk"));
+        const checked = chks.filter(c => c.checked);
+        if (!checked.length && chks.length) {
+            chks[0].checked = true;
+        }
+        syncMultiPacsHiddenInputs();
+        submitWithProgress();
+    }
+
+    function toggleZipPassword(e, btn) {
+        e.stopPropagation();
+        const pwd = btn.dataset.pwd || "";
+        if (!pwd) return;
+        const isShown = btn.dataset.shown === "1";
+        if (isShown) {
+            btn.dataset.shown = "0";
+            btn.textContent = "🔑 ••••••";
+            btn.classList.replace("btn-warning", "btn-outline-warning");
+            btn.classList.remove("text-dark");
+        } else {
+            btn.dataset.shown = "1";
+            btn.textContent = "🔑 " + pwd;
+            btn.classList.replace("btn-outline-warning", "btn-warning");
+            btn.classList.add("text-dark");
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(pwd).catch(() => {});
+            }
+        }
+    }
+
+    function toggleScannerMenu(e) {
+        e.stopPropagation();
+        const menu = document.getElementById("scannerDropdownMenu");
+        if (menu) menu.classList.toggle("d-none");
+    }
+
+    const opInput = document.getElementById("operatorName");
+    function renderOperatorsDatalist() {
+        const dl = document.getElementById("operatorsHistory");
+        if (!dl) return;
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem("dicom_operators_list") || "[]"); } catch (e) {}
+        dl.innerHTML = list.map(name => `<option value="${name.replace(/"/g, '&quot;')}">`).join("");
+    }
+    function saveOperatorToHistory(val) {
+        const clean = (val || "").trim();
+        localStorage.setItem("dicom_operator", clean);
+        if (!clean) return;
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem("dicom_operators_list") || "[]"); } catch (e) {}
+        list = [clean, ...list.filter(x => x !== clean)].slice(0, 12);
+        localStorage.setItem("dicom_operators_list", JSON.stringify(list));
+        renderOperatorsDatalist();
+    }
+    opInput.value = localStorage.getItem("dicom_operator") || "";
+    renderOperatorsDatalist();
+    opInput.addEventListener("change", () => saveOperatorToHistory(opInput.value));
+
+    function updateTodayBtn() {
+        const val = document.getElementById("scanDateInput").value, btn = document.getElementById("todayBtn");
+        btn.classList.toggle("btn-info", val === TODAY_ISO);
+        btn.classList.toggle("text-dark", val === TODAY_ISO);
+        btn.classList.toggle("btn-outline-info", val !== TODAY_ISO);
+    }
+
+    function clearFilterInputs() {
+        document.getElementById("queryInput").value = "";
+        document.getElementById("birthDateInput").value = "";
+        document.getElementById("queryInput").focus();
+    }
+
+    function setToday() {
+        const form = document.getElementById("filterForm");
+        form.querySelector('input[name="q"]').value = "";
+        form.querySelector('input[name="birth_date"]').value = "";
+        document.getElementById("scanDateInput").value = TODAY_ISO;
+        updateTodayBtn(); submitWithProgress();
+    }
+
+    function getCartMap() {
+        try { return JSON.parse(sessionStorage.getItem("dicom_burn_cart") || "{}"); } catch (e) { return {}; }
+    }
+    function saveCartMap(mapObj) { sessionStorage.setItem("dicom_burn_cart", JSON.stringify(mapObj)); }
+
+    function onStudyRowClick(e, tr) {
+        if (e.target.closest("button") || e.target.closest("input") || e.target.closest("a")) return;
+        const chk = tr.querySelector(".study-chk");
+        if (!chk) return;
+        chk.checked = !chk.checked;
+        onStudyCheckboxChange(chk);
+    }
+
+    function onStudyCheckboxChange(chk) {
+        const cart = getCartMap();
+        const uid = chk.dataset.uid;
+        const tr = chk.closest("tr");
+        if (tr) tr.classList.toggle("row-selected", chk.checked);
+        if (chk.checked) {
+            cart[uid] = {
+                uid: uid,
+                pacs_id: chk.dataset.pacsId || document.getElementById("pacsSelect").value,
+                pacs_label: chk.dataset.pacsLabel || "",
+                name: chk.dataset.name,
+                birth: chk.dataset.birth || "",
+                date: chk.dataset.date,
+                date_fmt: chk.dataset.dateFmt || chk.dataset.date,
+                modality: chk.dataset.modality,
+                description: chk.dataset.desc,
+                series: chk.dataset.series || "",
+                instances: chk.dataset.instances
+            };
+        } else {
+            delete cart[uid];
+        }
+        saveCartMap(cart);
+        renderCart();
+    }
+
+    function removeFromCart(uid) {
+        const cart = getCartMap();
+        delete cart[uid];
+        saveCartMap(cart);
+        document.querySelectorAll(".study-chk").forEach(chk => {
+            if (chk.dataset.uid === uid) {
+                chk.checked = false;
+                const tr = chk.closest("tr");
+                if (tr) tr.classList.remove("row-selected");
+            }
+        });
+        renderCart();
+    }
+
+    function clearCart() {
+        sessionStorage.removeItem("dicom_burn_cart");
+        document.querySelectorAll(".study-chk:checked").forEach(chk => {
+            chk.checked = false;
+            const tr = chk.closest("tr");
+            if (tr) tr.classList.remove("row-selected");
+        });
+        renderCart();
+    }
+
+    function syncCheckboxesWithCart() {
+        const cart = getCartMap();
+        document.querySelectorAll(".study-chk").forEach(chk => {
+            const isSel = Boolean(cart[chk.dataset.uid]);
+            chk.checked = isSel;
+            const tr = chk.closest("tr");
+            if (tr) tr.classList.toggle("row-selected", isSel);
+        });
+    }
+    function updateBodyBottomPadding() {
+        const bar = document.getElementById("bulkBar");
+        if (!bar || bar.classList.contains("d-none")) {
+            document.body.style.paddingBottom = "70px";
+        } else {
+            document.body.style.paddingBottom = (bar.offsetHeight + 48) + "px";
+        }
+    }
+
+    function renderCart() {
+        const cart = getCartMap();
+        const items = Object.values(cart);
+        const bar = document.getElementById("bulkBar");
+        const listEl = document.getElementById("cartItemsList");
+        document.getElementById("selCount").innerText = items.length;
+        bar.classList.toggle("d-none", items.length === 0);
+        if (!items.length) {
+            listEl.innerHTML = "";
+            updateBodyBottomPadding();
+            return;
+        }
+
+        let totalMb = VIEWER_SIZE_MB;
+        listEl.innerHTML = items.map(it => {
+            const stMb = estimateStudyMb(it.modality, it.instances);
+            totalMb += stMb;
+            const pacsTag = it.pacs_label ? `<span class="badge bg-info text-dark me-1">${it.pacs_label}</span>` : "";
+            const estTxt = stMb > 0 ? ` (~${formatEstSize(stMb)})` : "";
+            return `<div class="cart-list-item d-flex justify-content-between align-items-center gap-2">
+                <div class="text-truncate">
+                    ${pacsTag}<span class="text-secondary small me-1">${it.date_fmt || it.date}</span>
+                    <strong>${it.name}</strong>
+                    <span class="badge bg-secondary ms-1">${it.modality}</span>
+                    <span class="text-secondary ms-1">${it.description || ""}</span>
+                    <span class="text-info small ms-1">[${it.instances || 0} ср.${estTxt}]</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 flex-shrink-0" onclick="removeFromCart('${it.uid}')" title="Убрать из списка">✕</button>
+            </div>`;
+        }).join("");
+
+        const szBadge = document.getElementById("selSizeBadge");
+        const dvdBtn = document.getElementById("bulkDvdBtn");
+        const usbBtn = document.getElementById("bulkUsbBtn");
+        const usbFreeGb = getSelectedUsbFreeGb();
+        const overDvd = totalMb > 4300;
+        const overUsb = (usbFreeGb !== null && usbFreeGb > 0 && (totalMb / 1024) > usbFreeGb);
+
+        if (szBadge) {
+            szBadge.innerText = "~" + formatEstSize(totalMb);
+            szBadge.className = (overDvd && overUsb) ? "badge bg-danger ms-1" : ((overDvd || overUsb) ? "badge bg-warning text-dark ms-1" : "badge bg-secondary ms-1");
+        }
+        if (dvdBtn) {
+            dvdBtn.classList.toggle("btn-warning", overDvd);
+            dvdBtn.classList.toggle("text-dark", overDvd);
+            dvdBtn.classList.toggle("btn-primary", !overDvd);
+            dvdBtn.title = overDvd ? t("dvd_over_warn", { sz: formatEstSize(totalMb) }) : "";
+        }
+        if (usbBtn) {
+            usbBtn.classList.toggle("btn-warning", overUsb);
+            usbBtn.classList.toggle("text-dark", overUsb);
+            usbBtn.classList.toggle("btn-success", !overUsb);
+            usbBtn.title = overUsb ? t("usb_over_warn", { sz: formatEstSize(totalMb), free: usbFreeGb }) : "";
+        }
+        requestAnimationFrame(updateBodyBottomPadding);
+    }
+
+    function onUsbDriveChanged() {
+        refreshRowSizeEstimates();
+        renderCart();
+    }
+
+    function showImmediateWorkingState(patientLabel, stageText, msgText) {
+        lastJobStatus = "working";
+        const bar = document.getElementById("progressBar"), badge = document.getElementById("stageBadge");
+        const card = document.getElementById("statusCard"), cBtn = document.getElementById("cancelBtn");
+        document.getElementById("statusPatient").innerText = patientLabel ? "[" + patientLabel + "] " : "";
+        document.getElementById("statusText").innerText = msgText;
+        document.getElementById("pctText").innerText = "1%";
+        bar.style.width = "1%";
+        badge.className = "badge bg-warning text-dark me-2";
+        badge.innerText = stageText;
+        bar.className = "progress-bar progress-bar-striped progress-bar-animated bg-warning";
+        card.className = "card mb-2 p-2 px-3 border-warning status-pinned";
+        cBtn.classList.remove("d-none");
+    }
+
+    async function cleanSelectedUsb() {
+        const drive = document.getElementById("usbSelect").value;
+        if (!drive) { alert(t("no_usb")); return; }
+        if (!confirm(t("confirm_clean_usb", { drv: drive }))) return;
+        stopFaviconBlink();
+        showImmediateWorkingState("USB " + drive, localizeStageBadge("ОЧИСТКА USB"), localizeBackendMessage(`Подготовка очистки флешки ${drive}...`));
+        const res = await fetch("/clean_usb", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ drive })
+        });
+        const data = await res.json();
+        if (!data.ok) alert(data.error);
+    }
+    async function sendStudies(mode, studiesList, fromCart = false) {
+        const wasWorking = (lastJobStatus === "working");
+        if (!wasWorking) {
+            stopFaviconBlink();
+            clearCartAfterSuccess = fromCart;
+        }
+        const opVal = opInput.value.trim();
+        if (opVal) saveOperatorToHistory(opVal);
+        const drive = mode === "dvd" ? document.getElementById("dvdSelect").value : document.getElementById("usbSelect").value;
+        const firstItem = studiesList.find(() => true);
+        const firstP = firstItem ? firstItem.name : "";
+        const patLbl = studiesList.length > 1 ? `${firstP} (+${studiesList.length - 1})` : firstP;
+        if (!wasWorking) {
+            showImmediateWorkingState(patLbl, localizeStageBadge("ПОДГОТОВКА"), `${mode.toUpperCase()} (${drive})...`);
+        }
+
+        const fd = new FormData();
+        fd.append("mode", mode); fd.append("drive", drive);
+        fd.append("pacs_id", document.getElementById("pacsSelect").value);
+        fd.append("studies_json", JSON.stringify(studiesList));
+        fd.append("operator", opVal || "Не указан");
+        const res = await fetch("/write", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) {
+            alert(data.error);
+        } else if (data.queued && fromCart) {
+            clearCart();
+            clearCartAfterSuccess = false;
+        }
+    }
+
+    function startSingleWrite(mode, btn) {
+        const chk = btn.closest("tr").querySelector(".study-chk");
+        sendStudies(mode, [{
+            uid: chk.dataset.uid,
+            pacs_id: chk.dataset.pacsId || document.getElementById("pacsSelect").value,
+            name: chk.dataset.name,
+            date: chk.dataset.date,
+            modality: chk.dataset.modality,
+            description: chk.dataset.desc,
+            instances: chk.dataset.instances
+        }], false);
+    }
+
+    function startBulkWrite(mode) {
+        const list = Object.values(getCartMap());
+        if (!list.length) return;
+        sendStudies(mode, list, true);
+    }
+
+    async function sendZipExport(studiesList, fromCart = false, encrypt = false) {
+        const wasWorking = (lastJobStatus === "working");
+        if (!wasWorking) {
+            stopFaviconBlink();
+            clearCartAfterSuccess = fromCart;
+        }
+        const opVal = opInput.value.trim();
+        if (opVal) saveOperatorToHistory(opVal);
+        const firstItem = studiesList.find(() => true);
+        const firstP = firstItem ? firstItem.name : "";
+        const patLbl = studiesList.length > 1 ? `${firstP} (+${studiesList.length - 1})` : firstP;
+        if (!wasWorking) {
+            showImmediateWorkingState(patLbl, localizeStageBadge("ПОДГОТОВКА"), encrypt ? "ZIP🔒..." : "ZIP...");
+        }
+
+        const res = await fetch("/export_zip", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                studies: studiesList,
+                pacs_id: document.getElementById("pacsSelect").value,
+                operator: opVal || "Не указан",
+                is_bulk: fromCart,
+                encrypt: Boolean(encrypt)
+            })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+            alert(data.error);
+        } else if (data.queued && fromCart) {
+            clearCart();
+            clearCartAfterSuccess = false;
+        }
+    }
+
+
+    function startSingleZip(btn, encrypt = false) {
+        const chk = btn.closest("tr").querySelector(".study-chk");
+        sendZipExport([{
+            uid: chk.dataset.uid,
+            pacs_id: chk.dataset.pacsId || document.getElementById("pacsSelect").value,
+            name: chk.dataset.name,
+            date: chk.dataset.date,
+            modality: chk.dataset.modality,
+            description: chk.dataset.desc,
+            instances: chk.dataset.instances
+        }], false, encrypt);
+    }
+
+    function startBulkZip(encrypt = false) {
+        const list = Object.values(getCartMap());
+        if (!list.length) return;
+        sendZipExport(list, true, encrypt);
+    }
+
+    function openSleevePrintWindow(items) {
+        if (!items || !items.length) return;
+        const sizeMm = Number(BOOT.sleeve_size_mm || 120);
+        const title = BOOT.sleeve_title || "ЦЕНТР ЛУЧЕВОЙ ДИАГНОСТИКИ";
+        const instr = BOOT.sleeve_instruction || "";
+
+        const groups = [];
+        const groupMap = new Map();
+        items.forEach(it => {
+            const patKey = `${(it.name || "").trim()}|${(it.birth || "").trim()}`;
+            if (!groupMap.has(patKey)) {
+                const grp = { name: it.name || "", birth: it.birth || "", rows: [] };
+                groupMap.set(patKey, grp);
+                groups.push(grp);
+            }
+            groupMap.get(patKey).rows.push(it);
+        });
+
+        const patientsHtml = groups.map(grp => {
+            const rowsHtml = grp.rows.map(it =>
+                `<tr><td>${it.date_fmt || it.date}</td><td><b>${it.modality}</b></td><td>${it.description || "-"}</td><td>${it.instances || 0}</td></tr>`
+            ).join("");
+            return `<div class="pat-block">
+                <div class="pat"><b>Пациент:</b> ${grp.name}${grp.birth ? " (" + grp.birth + ")" : ""}</div>
+                <table><thead><tr><th>Дата</th><th>Метод</th><th>Область</th><th>Срезов</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+            </div>`;
+        }).join("");
+
+        const w = window.open("", "_blank", "width=540,height=560");
+        if (!w) return;
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Вкладыш DVD</title><style>
+            @page { size: auto; margin: 10mm; }
+            body { font-family: Arial, sans-serif; margin: 0; padding: 10px; }
+            .box { width: ${sizeMm}mm; min-height: ${sizeMm}mm; border: 1px dashed #333; padding: 5mm; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+            .hdr { font-size: 10.5pt; font-weight: bold; border-bottom: 1.5px solid #000; padding-bottom: 1.5mm; margin-bottom: 2.5mm; text-align: center; }
+            .pat-block { margin-bottom: 2.5mm; }
+            .pat { font-size: 10pt; margin-bottom: 1.2mm; }
+            table { width: 100%; border-collapse: collapse; font-size: 8pt; }
+            th, td { border: 1px solid #666; padding: 1mm 1.5mm; text-align: left; }
+            .ftr { font-size: 7.5pt; color: #222; border-top: 1px solid #888; padding-top: 1.5mm; margin-top: 2mm; }
+        </style></head><body><div class="box">
+            <div>
+                <div class="hdr">${title}</div>
+                ${patientsHtml}
+            </div>
+            <div class="ftr">${instr}</div>
+        </div><scr` + `ipt>window.onload=function(){window.print();};</scr` + `ipt></body></html>`);
+        w.document.close();
+    }
+
+    function printSingleSleeve(btn) {
+        const chk = btn.closest("tr").querySelector(".study-chk");
+        openSleevePrintWindow([{
+            name: chk.dataset.name,
+            birth: chk.dataset.birth || "",
+            date: chk.dataset.date,
+            date_fmt: chk.dataset.dateFmt || chk.dataset.date,
+            modality: chk.dataset.modality,
+            description: chk.dataset.desc,
+            instances: chk.dataset.instances
+        }]);
+    }
+
+    function printBulkSleeve() {
+        openSleevePrintWindow(Object.values(getCartMap()));
+    }
+
+    async function cancelJob() { if (confirm(t("confirm_cancel"))) await fetch("/cancel", { method: "POST" }); }
+    const prevInstancesMap = {}, stableCyclesMap = {};
+    let hasActivePatients = false;
+    document.querySelectorAll(".study-chk").forEach(chk => {
+        prevInstancesMap[chk.dataset.uid] = parseInt(chk.dataset.instances || "0", 10);
+        if (parseInt(chk.dataset.age || "9999", 10) <= 7) hasActivePatients = true;
+    });
+
+    const baseRefreshMs = Math.max(15, Number(BOOT.refresh_sec) || 60) * 1000;
+    let isFetchingStudies = false;
+
+    function computeIsReceiving(uid, mod, curInst, ageMin) {
+        const oldInst = prevInstancesMap[uid], grew = (oldInst !== undefined && curInst > oldInst);
+        prevInstancesMap[uid] = curInst;
+        stableCyclesMap[uid] = grew ? 0 : (stableCyclesMap[uid] || 0) + 1;
+
+        const m = (mod || "").toUpperCase();
+        const isVolumetric = m.includes("CT") || m.includes("MR") || m.includes("PT");
+        if (!isVolumetric) return grew;
+
+        if (ageMin > 7 && !grew) return false;
+        if (grew) return true;
+        if (ageMin <= 7 && curInst < 30 && (stableCyclesMap[uid] || 0) < 2) return true;
+        if (oldInst !== undefined && (stableCyclesMap[uid] || 0) === 1 && ageMin <= 7) return true;
+        return false;
+    }
+
+    async function pollStudiesAdaptive() {
+        if (isFetchingStudies) return;
+        const activeTag = document.activeElement ? document.activeElement.tagName : "";
+        if (!document.hidden && (activeTag === "INPUT" || activeTag === "SELECT")) return;
+        isFetchingStudies = true;
+        startFetchBar(false);
+        const alertBanner = document.getElementById("pacsAlertBanner");
+        const alertText = document.getElementById("pacsAlertText");
+        try {
+            const params = new URLSearchParams(new FormData(document.getElementById("filterForm")));
+            const payload = await (await fetch("/studies_json?" + params.toString())).json();
+            if (!payload.ok) {
+                if (alertBanner && alertText) {
+                    alertText.innerText = payload.error || "Нет связи с сервером PACS";
+                    alertBanner.classList.remove("d-none");
+                }
+                return;
+            }
+            if (alertBanner) alertBanner.classList.add("d-none");
+            if (Array.isArray(payload.scanners)) renderScannerControls(payload.scanners);
+
+            let addedNow = 0, activeFound = false;
+            payload.studies.forEach(s => {
+                if (!knownStudyUids.has(s.uid)) { knownStudyUids.add(s.uid); addedNow++; }
+                if ((s.age_min ?? 9999) <= 7) activeFound = true;
+            });
+            hasActivePatients = activeFound;
+            if (addedNow > 0 && document.hidden) { newStudiesBadgeCount += addedNow; if (!blinkTimer) setFaviconHref(ICON_NEW_PAC); }
+
+            const cartMap = getCartMap();
+            const tbody = document.querySelector("table tbody");
+            if (!payload.studies.length) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-secondary">' + t("empty_studies") + '</td></tr>';
+                const cntBadge = document.getElementById("studiesCountBadge");
+                if (cntBadge) cntBadge.innerText = "0";
+                renderCart(); return;
+            }
+            
+            const sleeveEnabled = Boolean(BOOT.enable_sleeve_print);
+            const zipEncEnabled = Boolean(BOOT.enable_zip_encryption);
+            const multiPacsEnabled = Boolean(BOOT.enable_multi_pacs);
+            tbody.innerHTML = payload.studies.map(s => {
+                const curInst = parseInt(s.instances || "0", 10), ageMin = parseInt(s.age_min ?? 9999, 10);
+                const isRec = computeIsReceiving(s.uid, s.modality || "", curInst, ageMin);
+                const isSel = Boolean(cartMap[s.uid]);
+                const rowClasses = "study-row" + (isSel ? " row-selected" : "") + (ageMin <= 10 ? " row-fresh" : "");
+                const newPill = ageMin <= 10 ? ' <span class="badge bg-info text-dark scanner-pill ms-1" title="Новое исследование">NEW</span>' : "";
+                const pacsPill = (multiPacsEnabled && s.pacs_label)
+                    ? ' <span class="badge bg-secondary-subtle border border-secondary text-secondary scanner-pill ms-1">' + s.pacs_label + '</span>'
+                    : "";
+                const instBadge = isRec
+                    ? '<span class="fw-bold text-warning small" title="' + t("receiving") + '">' + s.instances + '</span> <span class="badge bg-warning text-dark scanner-pill ms-1" title="' + t("receiving") + '">⏳</span>'
+                    : '<span class="text-secondary small">' + s.instances + '</span>';
+                const estSpan = '<span class="text-secondary small est-size-lbl" data-mod="' + (s.modality || "") + '" data-inst="' + s.instances + '"></span>';
+                const scText = formatScannerLabel(s.scanner_label || "");
+                const scBadge = scText ? ' <span class="badge border border-' + (s.scanner_color || "info") + ' text-' + (s.scanner_color || "info") + ' scanner-pill ms-1" data-raw-scanner="' + (s.scanner_label || "") + '">' + scText + '</span>' : "";
+                const bInfo = s.burned_info;
+                const pwdBtn = (bInfo && bInfo.zip_password)
+                    ? ' <button type="button" class="btn btn-outline-warning pwd-reveal-btn ms-1" data-pwd="' + bInfo.zip_password + '" data-shown="0" onclick="toggleZipPassword(event, this)" title="Показать и скопировать пароль от ZIP">🔑 ••••••</button>'
+                    : "";
+                const burnedBadge = bInfo
+                    ? ' <span class="badge bg-success-subtle border border-success text-success scanner-pill ms-1" title="Выдано: ' +
+                      (bInfo.target || "").replace(/"/g, "&quot;") + '">✓ ' + (bInfo.media || "OK") + '</span>' + pwdBtn
+                    : "";
+                const zipEncBtn = zipEncEnabled
+                    ? '<button type="button" class="btn btn-outline-warning btn-zip-compact" onclick="startSingleZip(this, true)" title="Скачать зашифрованный ZIP со случайным паролем">ZIP🔒</button>'
+                    : "";
+                const printBtn = sleeveEnabled
+                    ? '<button type="button" class="btn btn-outline-secondary btn-zip-compact" onclick="printSingleSleeve(this)" title="Печать вкладыша в DVD-конверт">🖨️</button>'
+                    : "";
+                
+                const badgesHtml = (pacsPill + burnedBadge).trim();
+                const patCellHtml = '<td class="col-patient"><div class="fw-bold pat-name">' + s.name + '</div>' +
+                    (badgesHtml ? '<div class="pat-badges">' + badgesHtml + '</div>' : '') + '</td>';
+
+                return '<tr class="' + rowClasses + '" data-scanner-id="' + (s.scanner_id || "") + '" onclick="onStudyRowClick(event, this)">' +
+                    '<td><input type="checkbox" class="form-check-input study-chk" style="width:18px;height:18px;cursor:pointer;" ' +
+                    'data-uid="' + s.uid + '" data-pacs-id="' + (s.pacs_id || "") + '" data-pacs-label="' + (s.pacs_label || "") + '" ' +
+                    'data-name="' + s.name + '" data-birth="' + (s.birth_date || "") + '" data-date="' + s.date + '" data-date-fmt="' + s.date_formatted + '" data-modality="' + s.modality + '" ' +
+                    'data-desc="' + s.description + '" data-series="' + (s.series || "") + '" data-instances="' + s.instances + '" data-age="' + ageMin + '" ' +
+                    (isSel ? "checked" : "") + ' onchange="onStudyCheckboxChange(this)"></td>' +
+                    '<td class="text-nowrap"><span class="text-secondary small">' + s.date_formatted + '</span> <span class="text-info fw-bold">' + s.time + '</span>' + newPill + '</td>' +
+                    patCellHtml + '<td class="small text-nowrap">' + s.birth_date + '</td>' +
+                    '<td class="text-nowrap"><span class="badge bg-info text-dark">' + s.modality + '</span>' + scBadge + '</td>' +
+                    '<td class="small col-desc">' + s.description + '</td><td class="text-secondary small">' + s.series + '</td>' +
+                    '<td class="text-nowrap">' + instBadge + estSpan + '</td>' +
+                    '<td class="text-end text-nowrap"><div class="btn-group btn-group-sm">' +
+                    '<button type="button" class="btn btn-primary fw-bold px-2 row-dvd-btn" onclick="startSingleWrite(\'dvd\', this)">' + t("btn_dvd") + '</button>' +
+                    '<button type="button" class="btn btn-success fw-bold px-2 row-usb-btn" onclick="startSingleWrite(\'usb\', this)">' + t("btn_usb") + '</button>' +
+                    '<button type="button" class="btn btn-outline-info btn-zip-compact" onclick="startSingleZip(this, false)" title="Скачать обычный ZIP">' + t("btn_zip") + '</button>' +
+                    zipEncBtn + printBtn + '</div></td></tr>';
+
+            }).join("");
+
+            refreshRowSizeEstimates();
+            applyScannerFilter();
+        } catch (e) {
+            if (alertBanner && alertText) {
+                alertText.innerText = "Потеряна связь с локальным сервером или сетью PACS";
+                alertBanner.classList.remove("d-none");
+            }
+        } finally {
+            finishFetchBar(); isFetchingStudies = false;
+            setTimeout(pollStudiesAdaptive, hasActivePatients ? Math.min(baseRefreshMs, 30000) : baseRefreshMs);
+        }
+    }
+
+    document.getElementById("filterForm").addEventListener("submit", () => startFetchBar(true));
+    renderScannerControls(currentScanners);
+    syncCheckboxesWithCart();
+    applyLanguage();
+    setTimeout(pollStudiesAdaptive, hasActivePatients ? Math.min(baseRefreshMs, 30000) : baseRefreshMs);
+
+    setInterval(async () => {
+        try {
+            if (document.hidden || lastJobStatus === "working") return;
+            const drives = await (await fetch("/drives")).json();
+            const updateSel = (id, list, emptyTxt, isUsb = false) => {
+                const el = document.getElementById(id), cur = el.value;
+                el.innerHTML = list.length ? list.map(x => {
+                    const freeAttr = isUsb ? ' data-free-gb="' + (x.free_gb || 0) + '"' : "";
+                    return '<option value="' + x.letter + '"' + freeAttr + ' ' + (x.ready ? "selected" : "") + '>' + formatDriveLabel(x) + '</option>';
+                }).join("") : '<option value="" data-free-gb="0">' + emptyTxt + '</option>';
+                if (list.some(x => x.letter === cur && x.ready)) el.value = cur;
+            };
+            updateSel("dvdSelect", drives.dvd, t("no_dvd"), false);
+            updateSel("usbSelect", drives.usb, t("no_usb"), true);
+            onUsbDriveChanged();
+        } catch (e) {}
+    }, 3000);
+    
+    async function clearPendingQueue() {
+        if (!confirm(currentLang === "en" ? "Clear pending queue?" : "Очистить очередь ожидающих задач?")) return;
+        await fetch("/clear_queue", { method: "POST" });
+    }
+
+    
+    async function pollStatusLoop() {
+        let nextDelay = 1500;
+        try {
+            const st = await (await fetch("/status")).json();
+            if (st.status === "working") nextDelay = 400;
+
+                const qBadge = document.getElementById("queueBadge");
+                if (qBadge && st.queue) {
+                   if (st.queue.count > 0) {
+                        qBadge.classList.remove("d-none");
+                        qBadge.innerText = currentLang === "en"
+                            ? `⏳ Queue: ${st.queue.count} (${st.queue.next}) ✕`
+                            : `⏳ В очереди: ${st.queue.count} (${st.queue.next}) ✕`;
+                    } else {
+                        qBadge.classList.add("d-none");
+                    }
+                }
+
+
+            lastRawStatusMessage = st.message || "";
+            const bar = document.getElementById("progressBar"), badge = document.getElementById("stageBadge");
+            const card = document.getElementById("statusCard"), cBtn = document.getElementById("cancelBtn");
+            const diskBadge = document.getElementById("diskWarnBadge");
+
+            if (diskBadge && st.disk) {
+                if (st.disk.crit) {
+                    diskBadge.className = "badge bg-danger ms-2";
+                    diskBadge.innerText = currentLang === "en"
+                        ? `⛔ Cache disk ${st.disk.drive} FULL (${st.disk.free_pct}% / ${st.disk.free_gb} GB)`
+                        : `⛔ Диск кэша ${st.disk.drive} ПЕРЕПОЛНЕН (${st.disk.free_pct}% / ${st.disk.free_gb} ГБ)`;
+                } else if (st.disk.warn) {
+                    diskBadge.className = "badge bg-warning text-dark ms-2";
+                    diskBadge.innerText = currentLang === "en"
+                        ? `⚠️ Low cache space ${st.disk.drive} (${st.disk.free_pct}% / ${st.disk.free_gb} GB)`
+                        : `⚠️ Мало места на ${st.disk.drive} (${st.disk.free_pct}% / ${st.disk.free_gb} ГБ)`;
+                } else {
+                    diskBadge.className = "d-none";
+                }
+            }
+
+            document.getElementById("statusPatient").innerText = st.patient ? "[" + st.patient + "] " : "";
+            document.getElementById("statusText").innerText = localizeBackendMessage(st.message);
+            document.getElementById("pctText").innerText = st.progress + "%";
+            bar.style.width = st.progress + "%";
+            card.classList.toggle("status-pinned", st.status === "working");
+
+            if (st.status !== lastJobStatus) {
+                lastJobStatus = st.status;
+                if (st.status === "zip_ready") {
+                    startFaviconBlink(ICON_DONE);
+                    if (clearCartAfterSuccess) { clearCart(); clearCartAfterSuccess = false; }
+                    pollStudiesAdaptive();
+                    window.location.href = "/download_zip";
+                } else if (st.status === "done") {
+                    startFaviconBlink(ICON_DONE);
+                    if (clearCartAfterSuccess) { clearCart(); clearCartAfterSuccess = false; }
+                    pollStudiesAdaptive();
+                } else if (st.status === "warning") {
+                    startFaviconBlink(ICON_WARN);
+                    if (clearCartAfterSuccess) { clearCart(); clearCartAfterSuccess = false; }
+                    pollStudiesAdaptive();
+                } else if (st.status === "error") {
+                    startFaviconBlink(ICON_ERROR);
+                    clearCartAfterSuccess = false;
+                } else if (st.status === "working") {
+                    stopFaviconBlink();
+                }
+            }
+
+            const newPrefix = newStudiesBadgeCount > 0 ? "🔴 (+" + newStudiesBadgeCount + ") " : "";
+            if (st.status === "working") {
+                badge.className = "badge bg-warning text-dark me-2"; badge.innerText = localizeStageBadge(st.stage);
+                bar.className = "progress-bar progress-bar-striped progress-bar-animated bg-warning";
+                card.className = "card mb-2 p-2 px-3 border-warning status-pinned"; cBtn.classList.remove("d-none");
+                document.title = newPrefix + "[" + st.progress + "%] " + localizeStageBadge(st.stage) + " — " + st.patient;
+            } else {
+                cBtn.classList.add("d-none");
+                if (st.status === "warning") {
+                    badge.className = "badge bg-warning text-dark me-2"; badge.innerText = t("badge_check");
+                    bar.className = "progress-bar bg-warning"; card.className = "card mb-2 p-2 px-3 border-warning";
+                    document.title = newPrefix + "⚠️ " + t("badge_check") + " — " + st.patient;
+                } else if (st.status === "done" || st.status === "zip_ready") {
+                    badge.className = "badge bg-success me-2"; badge.innerText = t("badge_done");
+                    bar.className = "progress-bar bg-success"; card.className = "card mb-2 p-2 px-3 border-success";
+                    document.title = newPrefix + "✅ " + t("badge_done") + " — " + st.patient;
+                } else if (st.status === "error") {
+                    badge.className = "badge bg-danger me-2"; badge.innerText = t("badge_err");
+                    bar.className = "progress-bar bg-danger"; card.className = "card mb-2 p-2 px-3 border-danger";
+                    document.title = newPrefix + "❌ " + t("badge_err") + " — " + t("app_title");
+                } else {
+                    badge.className = "badge bg-secondary me-2"; badge.innerText = t("status_idle");
+                    bar.className = "progress-bar bg-info"; card.className = "card mb-2 p-2 px-3 border-secondary";
+                    document.title = newPrefix + t("app_title");
+                }
+            }
+            } catch (e) {
+        } finally {
+            setTimeout(pollStatusLoop, nextDelay);
+        }
+    }
+    pollStatusLoop();
+
+
+    function unlockViewerSelect() {
+        const sel = document.getElementById("viewerProfileSelect");
+        const btn = document.getElementById("unlockViewerBtn");
+        if (!sel || !btn) return;
+        if (sel.disabled) {
+            if (!confirm("Разблокировать смену встроенного просмотрщика (Inobitec / Weasis / Без просмотрщика)?")) return;
+            sel.disabled = false;
+            btn.textContent = "🔓 Заблокировать";
+            btn.classList.replace("btn-outline-warning", "btn-warning");
+            btn.classList.add("text-dark");
+        } else {
+            sel.disabled = true;
+            btn.textContent = "🔒 Изменить";
+            btn.classList.replace("btn-warning", "btn-outline-warning");
+            btn.classList.remove("text-dark");
+        }
+    }
+
+    async function saveViewerProfile() {
+        const sel = document.getElementById("viewerProfileSelect");
+        if (!sel) return;
+        const res = await fetch("/set_viewer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ viewer_id: sel.value })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+            alert(data.error);
+            return;
+        }
+        VIEWER_SIZE_MB = Number(data.viewer_size_mb || 0);
+        const wBadge = document.getElementById("viewerWeightBadge");
+        if (wBadge) wBadge.innerText = `~${VIEWER_SIZE_MB} МБ`;
+        refreshRowSizeEstimates();
+        renderCart();
+        sel.disabled = true;
+        const btn = document.getElementById("unlockViewerBtn");
+        if (btn) {
+            btn.textContent = "🔒 Изменить";
+            btn.classList.replace("btn-warning", "btn-outline-warning");
+            btn.classList.remove("text-dark");
+        }
+    }
+
+        async function openAboutModal() {
+        const modalEl = document.getElementById("aboutModal");
+        modalEl.classList.add("show");
+        modalEl.style.display = "block";
+        modalEl.style.backgroundColor = "rgba(0,0,0,0.7)";
+        document.getElementById("aboutAuthorsText").innerHTML = currentLang === "en"
+            ? "Version 1.1 — developed by <b>Google AI Assistant</b>; concept, testing & deployment by <b>GVolkov</b> (FastAPI, DCMTK, 7-Zip, Windows IMAPI2)."
+            : "Версия 1.1 — разработка: <b>Google AI Assistant</b>; идея, тестирование и внедрение: <b>GVolkov</b> (FastAPI, DCMTK, 7-Zip, Windows IMAPI2).";
+        try {
+            const info = await (await fetch("/system_info")).json();
+            if (info.ok) {
+                const diskColor = info.free_gb < 5 ? "text-danger fw-bold" : "text-success fw-bold";
+                document.getElementById("aboutDiskInfo").innerHTML =
+                    `Рабочий диск <b>${info.drive}</b>: свободно <span class="${diskColor}">${info.free_gb} ГБ</span> из ${info.total_gb} ГБ<br>` +
+                    `Папка: <code>${info.base_dir}</code>`;
+                document.getElementById("aboutToolsInfo").innerHTML =
+                    `DCMTK getscu: ${info.getscu_ok ? '<span class="text-success">✓ OK</span>' : '<span class="text-danger">✗ Нет</span>'} &nbsp;|&nbsp; ` +
+                    `dcmmkdir: ${info.dcmmkdir_ok ? '<span class="text-success">✓ OK</span>' : '<span class="text-danger">✗ Нет</span>'} &nbsp;|&nbsp; ` +
+                    `7-Zip: ${info.seven_zip_ok ? '<span class="text-success">✓ OK</span>' : '<span class="text-danger">✗ Нет</span>'}<br>` +
+                    `Просмотрщик: <b>~${info.viewer_size_mb} МБ</b><br>` +
+                    `Лог-файл: <span style="word-break: break-all;"><code>${info.log_file}</code></span>`;
+                document.getElementById("aboutCfgInfo").innerHTML =
+                    `DVD-движок: <b>${info.dvd_engine}</b> &nbsp;|&nbsp; ZIP с просмотрщиком: <b>${info.zip_viewer ? "Да" : "Нет"}</b><br>` +
+                    `Метка DVD: <code>${info.dvd_label}</code> &nbsp;|&nbsp; Метка USB: <code>${info.usb_label}</code><br>` +
+                    `Массовый ZIP: <code>${info.bulk_zip_label}</code> &nbsp;|&nbsp; Автообновление: <b>${info.refresh_sec} сек</b>`;
+                const wBadge = document.getElementById("viewerWeightBadge");
+                if (wBadge) wBadge.innerText = `~${info.viewer_size_mb} МБ`;
+            }
+        } catch (e) {}
+    }
+
+
+    function closeAboutModal() {
+        const modalEl = document.getElementById("aboutModal");
+        modalEl.classList.remove("show");
+        modalEl.style.display = "none";
+        const sel = document.getElementById("viewerProfileSelect");
+        const btn = document.getElementById("unlockViewerBtn");
+        if (sel) sel.disabled = true;
+        if (btn) {
+            btn.textContent = "🔒 Изменить";
+            btn.classList.replace("btn-warning", "btn-outline-warning");
+            btn.classList.remove("text-dark");
+        }
+    }
+
+    document.getElementById("aboutModal").addEventListener("click", (e) => {
+        if (e.target.id === "aboutModal") closeAboutModal();
+    });
+</script>
+</body>
+</html>

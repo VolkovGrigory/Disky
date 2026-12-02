@@ -1,0 +1,92 @@
+{
+  "PACS_SERVERS": [
+    {
+      "id": "main_pacs",
+      "label": "Основной PACS",
+      "ip": "127.0.0.1",
+      "port": 11112,
+      "aet": "DCM4CHEE",
+      "local_aet": "DISKY"
+    },
+    {
+      "id": "backup_pacs",
+      "label": "Резервный PACS",
+      "ip": "192.168.1.100",
+      "port": 11112,
+      "aet": "PACS_ARCHIVE",
+      "local_aet": "DISKY"
+    }
+  ],
+  "ENABLE_MULTI_PACS": false,
+  "PACS_TIMEOUT_SEC": 15,
+
+  "AVAILABLE_MODALITIES": ["CT", "MR", "CR", "DX", "US", "PT"],
+  "DEFAULT_MODALITIES": ["CT", "MR"],
+
+  "ENABLE_SCANNER_FILTER": true,
+  "SCANNER_MAP": {
+    "STATION_MR_1": {
+      "label": "МРТ 1.5Т",
+      "color": "info"
+    },
+    "STATION_CT_1": {
+      "label": "КТ 64",
+      "color": "warning"
+    }
+  },
+  "DEBUG_SCANNERS_LOG": false,
+
+  "DCMTK_BIN_DIR": "dcmtk",
+  "VIEWER_PROFILES": [
+    {
+      "id": "inobitec",
+      "label": "Инобитек (Inobitec Lite)",
+      "path": "viewer_template"
+    },
+    {
+      "id": "weasis",
+      "label": "Weasis Portable",
+      "path": "viewer_weasis"
+    },
+    {
+      "id": "none",
+      "label": "Без просмотрщика (только DICOM)",
+      "path": ""
+    }
+  ],
+  "ACTIVE_VIEWER_ID": "inobitec",
+
+  "SERVER_HOST": "127.0.0.1",
+  "SERVER_PORT": 8099,
+  "LANGUAGE": "auto",
+  "DEFAULT_THEME": "auto",
+  "AUTO_REFRESH_SECONDS": 60,
+
+  "DVD_ENGINE": "IMAPI2",
+  "IMGBURN_PATH": "C:\\Program Files (x86)\\ImgBurn\\ImgBurn.exe",
+  "IMGBURN_PRIORITY": "BELOW_NORMAL",
+  "DVD_MAX_SIZE_MB": 4450,
+  "DVD_EST_SPEED_MBS": 8.0,
+  "DVD_VOLUME_LABEL": "DICOM_{date}",
+
+  "USB_VOLUME_LABEL": "{patient}_{mod}",
+  "USB_BUFFER_KB": 4096,
+  "USB_MIN_FREE_GB": 0.5,
+  "USB_MIN_SPEED_MBS": 2.0,
+
+  "ZIP_INCLUDE_VIEWER": true,
+  "BULK_ZIP_FILENAME": "DICOM_{count}studies_{date}",
+  "ENABLE_ZIP_ENCRYPTION": true,
+  "ZIP_PASSWORD_LENGTH": 6,
+
+  "LOG_FILE_PATH": "",
+  "LOG_RETENTION_DAYS": 90,
+
+  "PROCESS_PRIORITY": "BELOW_NORMAL",
+  "TRAY_NOTIFICATIONS": true,
+
+  "ENABLE_SLEEVE_PRINT": true,
+  "SLEEVE_SIZE_MM": 120,
+  "SLEEVE_TITLE": "ЦЕНТР ЛУЧЕВОЙ ДИАГНОСТИКИ",
+  "SLEEVE_INSTRUCTION": "Вставьте диск в привод ПК. Запустите файл автозапуска или откройте папку с просмотрщиком."
+}

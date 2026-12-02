@@ -1,0 +1,26 @@
+# Личная конфигурация с IP и паролями (оставляем только config.example.json)
+config.json
+
+# Логи, временные файлы и сборки
+logs/
+temp_burn/
+dist/
+build/
+release/
+constr/
+*.spec
+*.exe
+*.dll
+
+# Кэш Python и настройки редактора
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+
+# Просмотрщики (скачиваются отдельно при сборке)
+viewer_template/
+viewer_weasis/
+dcmtk/
+7z/
